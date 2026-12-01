@@ -154,6 +154,22 @@ html, body, body * {
   -webkit-tap-highlight-color:transparent;
 }
 #jogo, #botoes, #botoes button {touch-action:none}
+/* Controles mobile estilo corrida, com pedais vetoriais e analógico. */
+#botoes, html:fullscreen #botoes {display:none}
+@media (any-pointer:coarse) {
+ #botoes, html:fullscreen #botoes {
+ display:flex;position:fixed;z-index:120;left:0;right:0;bottom:0;transform:none;
+ width:100%;max-width:none;margin:0;padding:0 max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ justify-content:space-between;align-items:flex-end;pointer-events:none;flex-wrap:nowrap;
+ }
+ #analogico {position:relative;width:clamp(76px,24dvh,140px);aspect-ratio:1;border-radius:50%;background:rgba(20,32,45,.48);border:2px solid rgba(255,255,255,.65);box-shadow:inset 0 0 12px #15232c80;touch-action:none;pointer-events:auto}
+ #manopla {position:absolute;left:50%;top:50%;width:48%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle at 35% 30%,#dce7ee,#627584 75%);border:2px solid #fff9;pointer-events:none}
+ .pedais {display:flex;align-items:flex-end;gap:10px;pointer-events:none}
+ #botoes .pedal, html:fullscreen #botoes .pedal {display:flex;flex-direction:column;align-items:center;justify-content:center;width:clamp(48px,17dvh,86px);height:clamp(72px,26dvh,132px);padding:3px;background:rgba(20,32,45,.48);border:1px solid #fff8;border-radius:12px;color:white;pointer-events:auto;touch-action:none;opacity:.88}
+ #botoes .pedal svg {width:100%;height:80%;min-height:0;pointer-events:none}
+ #botoes .pedal span {font-size:clamp(10px,2.6dvh,14px);pointer-events:none}
+ #botoes .pedal.pressionado {background:rgba(255,209,94,.65);transform:scale(.95);opacity:1}
+}
 </style>
 </head>
 <body>
@@ -177,12 +193,7 @@ html, body, body * {
 </div>
 <p>D / → Acelerar | A / ← Frear | W / ↑ Faixa de cima | S / ↓ Faixa de baixo | P Pausar</p>
 <p>🎮 Controle: RT/R2 acelerar | LT/L2 frear | Direcional/analógico ↑↓ faixa | A/X iniciar | Start/Options pausar</p>
-<div id="botoes">
-  <button id="frear">◀ FREAR</button>
-  <button id="subir">⬆ FAIXA</button>
-  <button id="descer">⬇ FAIXA</button>
-  <button id="acelerar">ACELERAR ▶</button>
-</div>
+<div id="botoes"><div id="analogico" role="group" aria-label="Analógico para trocar de faixa"><span id="manopla"></span></div><div class="pedais"><button id="frear" class="pedal" aria-label="Freio"><svg viewBox="0 0 64 96" aria-hidden="true"><rect x="5" y="5" width="54" height="86" rx="9" fill="#18232d" stroke="#e4edf4" stroke-width="3"/><rect x="9" y="10" width="46" height="76" rx="5" fill="#8798a5"/><path d="M13 20h38" stroke="#26343f" stroke-width="6" stroke-linecap="round"/><path d="M13 34h38" stroke="#26343f" stroke-width="6" stroke-linecap="round"/><path d="M13 48h38" stroke="#26343f" stroke-width="6" stroke-linecap="round"/><path d="M13 62h38" stroke="#26343f" stroke-width="6" stroke-linecap="round"/><path d="M13 76h38" stroke="#26343f" stroke-width="6" stroke-linecap="round"/></svg><span>Freio</span></button><button id="acelerar" class="pedal" aria-label="Acelerar"><svg viewBox="0 0 64 96" aria-hidden="true"><rect x="13" y="5" width="38" height="86" rx="9" fill="#18232d" stroke="#e4edf4" stroke-width="3"/><rect x="17" y="10" width="30" height="76" rx="5" fill="#8798a5"/><path d="M21 20h22" stroke="#26343f" stroke-width="6" stroke-linecap="round"/><path d="M21 34h22" stroke="#26343f" stroke-width="6" stroke-linecap="round"/><path d="M21 48h22" stroke="#26343f" stroke-width="6" stroke-linecap="round"/><path d="M21 62h22" stroke="#26343f" stroke-width="6" stroke-linecap="round"/><path d="M21 76h22" stroke="#26343f" stroke-width="6" stroke-linecap="round"/></svg><span>Acelerar</span></button></div></div>
 
 <script>
 const canvas=document.getElementById("jogo");
@@ -290,16 +301,41 @@ function botao(id,tecla,acao){
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
     teclas[tecla]=true;
+    b.classList.add("pressionado");
     if(acao)acao();
   });
   for(const ev of ["pointerup","pointercancel","lostpointercapture"]){
-    b.addEventListener(ev,()=>{teclas[tecla]=false});
+    b.addEventListener(ev,()=>{teclas[tecla]=false;b.classList.remove("pressionado");});
   }
 }
 botao("acelerar","d");
 botao("frear","a");
-botao("subir","_u",()=>mudarFaixa(-1));
-botao("descer","_d",()=>mudarFaixa(1));
+const analogico=$("analogico"),manopla=$("manopla");
+let dedoAnalogico=null, direcaoAnalogico=0, repeticaoAnalogico=0;
+function moverAnalogico(e){
+ if(e.pointerId!==dedoAnalogico)return;
+ const r=analogico.getBoundingClientRect(), raio=r.width*.32;
+ const dy=e.clientY-r.top-r.height/2;
+ const y=limitar(dy,-raio,raio);
+ manopla.style.transform="translate(-50%, -50%) translateY("+y+"px)";
+ const dir=Math.abs(dy)>raio*.42?Math.sign(dy):0;
+ if(dir!==direcaoAnalogico){
+   clearInterval(repeticaoAnalogico);
+   direcaoAnalogico=dir;
+   if(dir){mudarFaixa(dir);repeticaoAnalogico=setInterval(()=>mudarFaixa(dir),280);}
+ }
+}
+function soltarAnalogico(){
+ dedoAnalogico=null;direcaoAnalogico=0;clearInterval(repeticaoAnalogico);
+ manopla.style.transform="translate(-50%, -50%)";
+}
+analogico.addEventListener("pointerdown",e=>{
+ if(dedoAnalogico!==null)return;
+ e.preventDefault();dedoAnalogico=e.pointerId;analogico.setPointerCapture(e.pointerId);moverAnalogico(e);
+});
+analogico.addEventListener("pointermove",moverAnalogico);
+for(const ev of ["pointerup","pointercancel","lostpointercapture"])analogico.addEventListener(ev,e=>{if(e.pointerId===dedoAnalogico)soltarAnalogico();});
+window.addEventListener("blur",()=>{soltarAnalogico();document.querySelectorAll(".pedal").forEach(b=>b.classList.remove("pressionado"));});
 
 // ---------- CONTROLES USB / BLUETOOTH / WIRELESS ----------
 // Gamepad API: controles Xbox, PlayStation e genéricos reconhecidos pelo navegador.
