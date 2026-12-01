@@ -131,6 +131,21 @@ html:fullscreen #hud span {
   }
   html:fullscreen #botoes button {background:rgba(255,209,94,.88)}
 }
+/* Jogo ocupa a janela inteira desde a abertura. */
+html,body {width:100%;height:100%;margin:0;padding:0;overflow:hidden}
+body > h1, body > p, #regiao {display:none}
+#area {position:fixed;inset:0;width:100%;height:100dvh;max-width:none;margin:0;aspect-ratio:auto}
+#jogo {width:100%;height:100%;aspect-ratio:auto;border:0;border-radius:0}
+#menu {border-radius:0;z-index:2}
+#hud, html:fullscreen #hud {position:fixed;z-index:100;top:5px;left:8px;right:auto;margin:0;max-width:calc(100vw - 16px);justify-content:flex-start;pointer-events:none}
+#hud span {background:rgba(14,29,45,.8)}
+#hud button {pointer-events:auto}
+#botoes {display:none}
+@media (pointer:coarse) {
+ #botoes {display:grid;position:fixed;z-index:120;bottom:8px;left:50%;transform:translateX(-50%);width:min(96vw,720px);margin:0}
+ #botoes button {background:rgba(255,209,94,.88)}
+}
+@media (max-width:600px) {#hud {gap:3px} #hud span {padding:4px} #telaCheia {min-height:28px;padding:4px 7px}}
 </style>
 </head>
 <body>
@@ -232,7 +247,13 @@ function iniciar(){
   atualizarHUD();
   som(440,.1);
 }
-$("iniciar").onclick=iniciar;
+$("iniciar").onclick=()=>{
+  // Navegadores exigem uma interação para entrar em tela cheia real.
+  if(!document.fullscreenElement && document.documentElement.requestFullscreen){
+    try { Promise.resolve(document.documentElement.requestFullscreen()).catch(()=>{}); } catch(e){}
+  }
+  iniciar();
+};
 
 function mudarFaixa(d){
   if(!jogando||pausado)return;
