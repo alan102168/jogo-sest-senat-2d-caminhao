@@ -146,6 +146,14 @@ body > h1, body > p, #regiao {display:none}
  #botoes button {background:rgba(255,209,94,.88)}
 }
 @media (max-width:600px) {#hud {gap:3px} #hud span {padding:4px} #telaCheia {min-height:28px;padding:4px 7px}}
+/* Impede seleção de texto e menu de toque prolongado durante o jogo. */
+html, body, body * {
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+#jogo, #botoes, #botoes button {touch-action:none}
 </style>
 </head>
 <body>
@@ -179,6 +187,9 @@ body > h1, body > p, #regiao {display:none}
 <script>
 const canvas=document.getElementById("jogo");
 const ctx=canvas.getContext("2d");
+document.addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("selectstart",e=>e.preventDefault());
+document.addEventListener("dragstart",e=>e.preventDefault());
 const $=id=>document.getElementById(id);
 const W=900,H=500;
 // Tela cheia opcional para o PC/HDMI. Escape sai do modo expandido.
